@@ -1,0 +1,18 @@
+{
+  "tipo": "grabacion_cruda_ESP32S3_MAX9814",
+  "archivo": "grabacion_20261201_184756_483700.raw",
+  "fs_nominal_hz": 32000,
+  "fs_real_hz": null,
+  "adc_bits_utiles": 12,
+  "archivo_tipo": "uint16 little-endian sin procesar",
+  "entrada_analogica": "GPIO4 ADC1_CH3",
+  "muestras_recibidas": 321024,
+  "duracion_nominal_s": 10.032,
+  "tramas_perdidas": 0,
+  "desbordamientos_adc": 0,
+  "temporizacion_valida_sin_perdidas": true,
+  "error_captura": "",
+  "audio_emisor": "grabacion_20261201_184756_483700_emision.wav",
+  "numero_emisiones_programadas": 13,
+  "salida_audio": "Auriculares (BTS-06)"
+}

@@ -1,0 +1,11 @@
+{
+  "tipo": "audio_emisor_1_parlante",
+  "fs_wav_hz": 48000,
+  "chirp_inicio_hz": 2000,
+  "chirp_fin_hz": 5000,
+  "chirp_duracion_s": 0.12,
+  "periodo_emision_s": 0.6,
+  "primera_emision_relativa_al_wav_s": 1.0,
+  "numero_emisiones": 13,
+  "nota": "Usar un único parlante. El retardo Bluetooth variable puede afectar las distancias."
+}

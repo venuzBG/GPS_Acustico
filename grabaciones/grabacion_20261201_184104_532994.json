@@ -1,0 +1,18 @@
+{
+  "tipo": "grabacion_cruda_ESP32S3_MAX9814",
+  "archivo": "grabacion_20261201_184104_532994.raw",
+  "fs_nominal_hz": 32000,
+  "fs_real_hz": null,
+  "adc_bits_utiles": 12,
+  "archivo_tipo": "uint16 little-endian sin procesar",
+  "entrada_analogica": "GPIO4 ADC1_CH3",
+  "muestras_recibidas": 0,
+  "duracion_nominal_s": 0.0,
+  "tramas_perdidas": 0,
+  "desbordamientos_adc": 0,
+  "temporizacion_valida_sin_perdidas": false,
+  "error_captura": "TimeoutError: No llegan tramas GPA1. Revisa firmware, puerto y cable USB.",
+  "audio_emisor": "grabacion_20261201_184104_532994_emision.wav",
+  "numero_emisiones_programadas": 13,
+  "salida_audio": "Auriculares (BTS-06)"
+}
