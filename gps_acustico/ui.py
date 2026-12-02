@@ -22,8 +22,8 @@ class Ventana:
     def __init__(self, raiz):
         self.raiz = raiz
         raiz.title('GPS acústico | Un parlante')
-        raiz.geometry('1120x840')
-        raiz.minsize(780, 660)
+        raiz.geometry('1120x790')
+        raiz.minsize(780, 600)
         self.cola = queue.Queue()
         self.base = None
         self.puntos = []
@@ -96,7 +96,7 @@ class Ventana:
                               padding=(7, 2, 7, 5))
         marco.pack(fill='x', padx=12, pady=(0, 8))
         columnas = [('punto','Punto',67), ('t','Tiempo (s)',100),
-                    ('l','Lagrange (m)',132), ('s','Spline + Brent (m)',150),
+                    ('l','Distancia Lagrange (m)',180),
                     ('mov','Movimiento',145), ('c','Correlación',100)]
         self.tabla = ttk.Treeview(marco, columns=[c[0] for c in columnas], show='headings',
                                   height=4, selectmode='browse')
@@ -249,7 +249,7 @@ class Ventana:
     def _seleccion_tabla(self, _evento):
         selec = self.tabla.selection()
         if selec and self.graficas.rotulo is not None and (
-                not self.graficas.rotulo.get_visible() or selec[0] != self.graficas.rotulo.get_text()):
+                not self.graficas.rotulo.get_visible() or not self.graficas.rotulo.get_text().startswith(selec[0] + ' · ')):
             self._pausa()
             self._seleccionar(int(selec[0][2:]) - 1)
 
@@ -268,9 +268,12 @@ class Ventana:
         if i >= 0:
             self._seleccionar(min(i, len(self.puntos)-1), mover=False)
         else:
-            self.graficas.resalte.set_data([], [])
-            self.graficas.rotulo.set_visible(False)
-            self.graficas.cursor.set_visible(False)
+            if self.graficas.resalte is not None:
+                self.graficas.resalte.set_data([], [])
+            if self.graficas.rotulo is not None:
+                self.graficas.rotulo.set_visible(False)
+            if self.graficas.cursor is not None:
+                self.graficas.cursor.set_visible(False)
             if self.tabla.selection():
                 self.tabla.selection_remove(*self.tabla.selection())
             self.indicador.configure(text='Antes del primer punto')

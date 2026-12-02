@@ -1,4 +1,4 @@
-"""Onda completa, distancia contra tiempo y puntos sobre una escala 1D."""
+"""Dos graficas: grabacion completa y distancia-tiempo con Pt1, Pt2, ..."""
 from dataclasses import dataclass
 import math
 
@@ -26,15 +26,14 @@ class Punto:
     def fila(self):
         d = self.deteccion
         return (self.id, f'{d.tiempo_s:.3f}', f'{self.distancia:.6f}',
-                f'{d.distancia_spline:.6f}', self.movimiento, f'{d.score:.3f}')
+                self.movimiento, f'{d.score:.3f}')
 
 
 def construir_puntos(detecciones):
     puntos = []
     anterior = None
     for d in detecciones:
-        if (d.estado != 'Estimada (relativa)' or not math.isfinite(d.distancia_lagrange)
-                or not math.isfinite(d.distancia_spline)):
+        if d.estado != 'Estimada (relativa)' or not math.isfinite(d.distancia_lagrange):
             continue
         delta = d.distancia_lagrange - anterior if anterior is not None else 0
         estado = ('Inicio' if anterior is None else 'Se aleja' if delta > TOL_MOVIMIENTO_M
@@ -62,34 +61,31 @@ def envolvente(y, fs, max_puntos=8500):
 class Graficas:
     def __init__(self, figura):
         self.fig = figura
-        rejilla = figura.add_gridspec(3, 1, height_ratios=[1.4, 1.1, 1.45],
-                                     top=.95, bottom=.09, left=.09, right=.97, hspace=.76)
+        rejilla = figura.add_gridspec(2, 1, height_ratios=[1.25, 1.0],
+                                     top=.93, bottom=.12, left=.09, right=.97, hspace=.49)
         self.audio = figura.add_subplot(rejilla[0])
         self.tiempo = figura.add_subplot(rejilla[1])
-        self.recta = figura.add_subplot(rejilla[2])
         self.dispersion = self.cursor = self.resalte = self.rotulo = None
-        self.xy = []
+        self.etiquetas = []
 
     def dibujar(self, raw, meta, detecciones, puntos, analizada):
-        for ax in (self.audio, self.tiempo, self.recta):
+        for ax in (self.audio, self.tiempo):
             ax.clear()
-            ax.grid(axis='both' if ax != self.recta else 'x', color='#e1e8ef', lw=.75)
+            ax.grid(color='#e1e8ef', lw=.75)
             ax.set_axisbelow(True)
-            ax.spines[['top','right']].set_visible(False)
+            ax.spines[['top', 'right']].set_visible(False)
             ax.tick_params(labelsize=8)
         prefijo = 'Simulación · ' if meta.get('simulado') else ''
-        self.audio.set(title=prefijo + 'Señal completa y chirps detectados',
+        self.audio.set(title=prefijo + 'Grabación completa (chirps detectados en rojo)',
                        ylabel='ADC crudo', xlabel='Tiempo nominal (s)')
-        self.tiempo.set(title='Distancia estimada en el tiempo',
-                        xlabel='Tiempo nominal (s)', ylabel='Distancia (m)')
-        self.recta.set(title='Puntos de la trayectoria 1D',
-                       xlabel='Distancia al parlante (m)', yticks=[])
-        for ax in (self.audio, self.tiempo, self.recta):
+        self.tiempo.set(title='Distancia al parlante vs. tiempo · Interpolación de Lagrange',
+                        xlabel='Tiempo nominal (s)', ylabel='Distancia relativa (m)')
+        for ax in (self.audio, self.tiempo):
             ax.title.set_fontsize(10)
             ax.xaxis.label.set_fontsize(9)
             ax.yaxis.label.set_fontsize(9)
         self.dispersion = self.cursor = self.resalte = self.rotulo = None
-        self.xy = []
+        self.etiquetas = []
         if raw is not None and len(raw):
             fs = float(meta.get('fs_nominal_hz', 32000))
             duracion = len(raw) / fs
@@ -114,69 +110,65 @@ class Graficas:
                      'Pulsa Analizar y ubicar.')
             self.tiempo.text(.5, .5, aviso, transform=self.tiempo.transAxes,
                              ha='center', va='center', fontsize=9, color='#476077')
-        else:
-            t, lag, spl = [], [], []
-            anterior = None
-            for p in puntos:
-                d = p.deteccion
-                # No dibujar una recta sobre chirps perdidos o posiciones descartadas.
-                if anterior is not None and d.numero_emision - anterior > 1:
-                    t.append(np.nan); lag.append(np.nan); spl.append(np.nan)
-                t.append(d.tiempo_s); lag.append(p.distancia); spl.append(d.distancia_spline)
-                anterior = d.numero_emision
-            self.tiempo.plot(t, lag, color='#266A9C', marker='o', ms=3, lw=1.3, label='Lagrange')
-            self.tiempo.plot(t, spl, color='#BF682D', marker='.', ms=3, lw=.9, label='Spline + Brent')
-            self.tiempo.legend(loc='best', fontsize=8, ncol=2)
-            self.cursor = self.tiempo.axvline(0, color='#144665', lw=1.0, ls='--', visible=False)
-        self._dibujar_recta(puntos)
-
-    def _dibujar_recta(self, puntos):
-        limite = max((p.distancia for p in puntos), default=1.0)
-        limite = max(1.0, limite * 1.10)
-        self.recta.set_xlim(-.035 * limite, limite)
-        self.recta.axhline(0, color='#9AABBA', lw=1.25)
-        self.recta.scatter([0], [0], marker='s', s=52, color='#294B68', zorder=3)
-        self.recta.set_ylim(-5.0, 5.7)
-        if not puntos:
-            self.recta.legend(handles=[Line2D([], [], marker='s', ls='', color='#294B68',
-                                               label='Parlante (0 m)')], loc='upper left', fontsize=8)
             return
-        carriles = {n: [] for n in (0, 1, -1, 2, -2, 3, -3, 4, -4)}
-        separacion = .057 * limite
+
+        tiempos, distancias = [], []
+        anterior = None
         for p in puntos:
-            x = p.distancia
-            libre = next((k for k, xs in carriles.items()
-                          if all(abs(x - otro) >= separacion for otro in xs)), None)
-            if libre is not None:
-                carriles[libre].append(x)
-            self.xy.append((x, libre if libre is not None else 0, libre is not None))
-        x, y, _ = zip(*self.xy)
-        for a, b, rotular in self.xy:
-            if b:
-                self.recta.vlines(a, min(0,b), max(0,b), color='#c7d5e0', lw=.6, zorder=2)
-        self.dispersion = self.recta.scatter(x, y, c=[COLORES[p.movimiento] for p in puntos],
-                             s=31, edgecolors='#375668', linewidths=.65, zorder=4, picker=5)
-        for (a,b,visible), p in zip(self.xy,puntos):
-            if visible:
-                self.recta.annotate(p.id, (a,b), xytext=(0,4), textcoords='offset points',
-                                    ha='center', va='bottom', fontsize=7, color='#16374d')
-        leyenda = [('Parlante (0 m)', '#294B68', 's'), ('Se aleja', COLORES['Se aleja'], 'o'),
-                    ('Se acerca', COLORES['Se acerca'], 'o'),
-                    ('Inicio / sin cambio', COLORES['Inicio'], 'o')]
-        indicadores = [Line2D([], [], marker=m, ls='', markerfacecolor=c,
-                               markeredgecolor='#375668', label=l) for l,c,m in leyenda]
-        self.recta.legend(handles=indicadores, loc='upper right', fontsize=7, ncol=4)
-        self.resalte, = self.recta.plot([], [], 'o', ms=10, mfc='none',
-                                        mec='#173B57', mew=1.7, zorder=8)
-        self.rotulo = self.recta.annotate('', (0,0), xytext=(0,-7), textcoords='offset points',
-                        ha='center', va='top', fontsize=8, color='white', zorder=9,
-                        bbox={'fc':'#173B57','ec':'none','pad':2}, visible=False)
+            d = p.deteccion
+            if anterior is not None and d.numero_emision - anterior > 1:
+                tiempos.append(np.nan)
+                distancias.append(np.nan)
+            tiempos.append(d.tiempo_s)
+            distancias.append(p.distancia)
+            anterior = d.numero_emision
+        self.tiempo.plot(tiempos, distancias, color='#266A9C', lw=1.3,
+                         alpha=.75, label='Distancia (Lagrange)', zorder=2)
+        coords_x = [p.deteccion.tiempo_s for p in puntos]
+        coords_y = [p.distancia for p in puntos]
+        self.dispersion = self.tiempo.scatter(
+            coords_x, coords_y,
+            c=[COLORES[p.movimiento] for p in puntos],
+            s=48, edgecolors='#375668', linewidths=.8, zorder=4,
+            picker=6)
+        # Todos los puntos se identifican sobre distancia-tiempo. Si una grabación
+        # tiene muchísimos puntos, se rotulan algunos para mantener legibilidad;
+        # la tabla inferior conserva el nombre de TODOS los puntos.
+        salto = max(1, math.ceil(len(puntos) / 45))
+        for i, p in enumerate(puntos):
+            if i % salto != 0 and i != len(puntos)-1:
+                continue
+            dy = 9 if i % 2 == 0 else -12
+            self.etiquetas.append(self.tiempo.annotate(
+                p.id, (p.deteccion.tiempo_s, p.distancia),
+                xytext=(0, dy), textcoords='offset points',
+                ha='center', va='bottom' if dy > 0 else 'top',
+                fontsize=7, color='#16374d', zorder=5))
+        referencias = [
+            Line2D([], [], color='#266A9C', lw=1.3, label='Lagrange'),
+            Line2D([], [], marker='o', ls='', markerfacecolor=COLORES['Se aleja'],
+                   markeredgecolor='#375668', label='Se aleja'),
+            Line2D([], [], marker='o', ls='', markerfacecolor=COLORES['Se acerca'],
+                   markeredgecolor='#375668', label='Se acerca'),
+            Line2D([], [], marker='o', ls='', markerfacecolor=COLORES['Inicio'],
+                   markeredgecolor='#375668', label='Inicio / cambio leve')]
+        self.tiempo.legend(handles=referencias, loc='best', fontsize=7, ncol=2)
+        self.tiempo.margins(y=.18)
+        self.cursor = self.tiempo.axvline(0, color='#144665', lw=1,
+                                         ls='--', visible=False, zorder=3)
+        self.resalte, = self.tiempo.plot([], [], 'o', ms=13, mfc='none',
+                                        mec='#173B57', mew=1.7, zorder=7)
+        self.rotulo = self.tiempo.annotate('', (0, 0), xytext=(9, 16),
+                        textcoords='offset points', fontsize=8, color='white',
+                        bbox={'fc': '#173B57', 'ec': 'none', 'pad': 2},
+                        visible=False, zorder=8)
 
     def seleccionar(self, i, punto):
-        x, y, _ = self.xy[i]
+        x = punto.deteccion.tiempo_s
+        y = punto.distancia
         self.resalte.set_data([x], [y])
         self.rotulo.xy = x, y
-        self.rotulo.set_text(punto.id)
+        self.rotulo.set_text(f'{punto.id} · {y:.6f} m')
         self.rotulo.set_visible(True)
-        self.cursor.set_xdata([punto.deteccion.tiempo_s] * 2)
+        self.cursor.set_xdata([x, x])
         self.cursor.set_visible(True)

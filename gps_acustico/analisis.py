@@ -15,19 +15,17 @@ from scipy.signal import fftconvolve, find_peaks
 
 from .config import FS_ADC_NOMINAL, PERIODO_S
 from .emision import sonido_chirp
-from .metodos import refinar_lagrange, refinar_spline_raiz
+from .metodos import refinar_lagrange
 
 
 @dataclass
 class Deteccion:
     indice: int
     indice_lagrange: float
-    indice_spline: float
     score: float
     numero_emision: int = 0
     tiempo_s: float = 0.0
     distancia_lagrange: float = float('nan')
-    distancia_spline: float = float('nan')
     estado: str = 'Detectado'
 
 
@@ -77,7 +75,6 @@ def detectar_chirps(y, fs=FS_ADC_NOMINAL, umbral=.47, segundos_bloque=2.5):
             hallados.append(Deteccion(
                 indice=global_k,
                 indice_lagrange=inicio+refinar_lagrange(c,int(local)),
-                indice_spline=inicio+refinar_spline_raiz(c,int(local)),
                 score=float(c[local])
             ))
         inicio += bloque
@@ -128,12 +125,10 @@ def calcular_posiciones(detecciones, fs_nominal: float, distancia_inicial: float
     for d in detecciones:
         emision = d.numero_emision - primero.numero_emision
         dt_l = (d.indice_lagrange - primero.indice_lagrange)/fs_efectivo - emision*PERIODO_S
-        dt_s = (d.indice_spline - primero.indice_spline)/fs_efectivo - emision*PERIODO_S
         d.distancia_lagrange = distancia_inicial + velocidad*dt_l
-        d.distancia_spline = distancia_inicial + velocidad*dt_s
-        if d.distancia_lagrange<0 or d.distancia_spline<0:
+        if d.distancia_lagrange<0:
             d.estado = 'Fuera de rango (negativa)'
-        elif d.distancia_lagrange>200 or d.distancia_spline>200:
+        elif d.distancia_lagrange>200:
             d.estado = 'Fuera de rango (>200m)'
         else:
             d.estado = 'Estimada (relativa)'

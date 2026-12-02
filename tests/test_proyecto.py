@@ -30,12 +30,12 @@ class ProyectoTests(unittest.TestCase):
         self.assertIn('Se acerca', [p.movimiento for p in puntos])
         for p in puntos:
             self.assertRegex(p.fila()[2], r'^\d+\.\d{6}$')
-            self.assertRegex(p.fila()[3], r'^\d+\.\d{6}$')
+            self.assertEqual(len(p.fila()), 5)
 
-    def test_recta_sin_tope_de_8_y_seleccion(self):
+    def test_distancia_tiempo_etiquetas_seleccion(self):
         dets = []
         for k,d in enumerate([2, 2.005, 9, 12, 10]):
-            dets.append(Deteccion(k*19200,k*19200,k*19200,.98,k,k*.6,d,d,'Estimada (relativa)'))
+            dets.append(Deteccion(k*19200,k*19200,.98,k,k*.6,d,'Estimada (relativa)'))
         puntos = construir_puntos(dets)
         self.assertEqual([p.movimiento for p in puntos],
                          ['Inicio','Sin cambio apreciable','Se aleja','Se aleja','Se acerca'])
@@ -45,9 +45,11 @@ class ProyectoTests(unittest.TestCase):
         graficas.dibujar(np.zeros(96000), {'fs_nominal_hz': 32000}, dets, puntos, True)
         graficas.seleccionar(3, puntos[3])
         canvas.draw()
-        self.assertGreater(graficas.recta.get_xlim()[1], 12)
-        self.assertEqual(graficas.rotulo.get_text(), 'Pt4')
-        self.assertEqual(float(graficas.dispersion.get_offsets()[3, 0]), 12)
+        self.assertEqual(len(fig.axes), 2)
+        self.assertEqual(float(graficas.dispersion.get_offsets()[3, 1]), 12)
+        self.assertAlmostEqual(float(graficas.dispersion.get_offsets()[3, 0]), 1.8)
+        self.assertIn('Pt4', graficas.rotulo.get_text())
+        self.assertIn('Pt4', [e.get_text() for e in graficas.etiquetas])
 
     def test_captura_danada_retiene_chirps_no_posiciones(self):
         with TemporaryDirectory() as t:
